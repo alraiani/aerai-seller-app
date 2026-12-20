@@ -55,14 +55,15 @@ resource database 'Microsoft.Sql/servers/databases@2023-08-01' = {
   location: location
   tags: tags
   sku: {
-    // Standard S0 (10 DTU): a flat ~$15/month. Serverless cost $80+/month even when pausing,
-    // because scheduled syncs wake it around the clock.
-    name: 'S0'
+    // Standard S0 (10 DTUs): a small fixed-price tier, always on. Set to match the live database, which
+    // was moved from serverless to S0 on 2026-11-05. The pages stay fast on it because the heavy
+    // settlement work runs at import time (rpt summary tables); step up to S1/S2 before serverless.
+    // Azure stores S0 as name 'Standard' with capacity 10 DTUs; written that way so a deploy shows no change.
+    name: 'Standard'
     tier: 'Standard'
     capacity: 10
   }
   properties: {
-    maxSizeBytes: 268435456000 // 250 GB, included in the S0 price.
     requestedBackupStorageRedundancy: 'Local'
   }
 }
