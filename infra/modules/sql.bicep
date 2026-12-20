@@ -68,6 +68,15 @@ resource database 'Microsoft.Sql/servers/databases@2023-08-01' = {
   }
 }
 
+// Restore backups are included in the DTU price, so keep the maximum window.
+resource shortTermRetention 'Microsoft.Sql/servers/databases/backupShortTermRetentionPolicies@2023-08-01' = {
+  parent: database
+  name: 'default'
+  properties: {
+    retentionDays: 35
+  }
+}
+
 @description('Server FQDN.')
 output serverFqdn string = server.properties.fullyQualifiedDomainName
 
