@@ -430,3 +430,6 @@ FodyWeavers.xsd
 
 # AERai: local Docker secrets (copy .env.example to .env)
 .env
+
+# AERai: database exports (contain order data and password hashes; see infra/README.md → Backups)
+*.bacpac

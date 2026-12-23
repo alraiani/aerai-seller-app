@@ -104,3 +104,39 @@ exists, commit `bindCustomDomain = true` rather than deploying by hand. The CI i
 Control Administrator*, because the template assigns roles to the web app).
 
 DNS records for the web app (`seller`, `asuid.seller`) are described in the first-time setup above.
+
+## Backups & a local copy of production
+
+**Inside Azure (free, nothing to set up):** the database keeps automatic backups with 7 days of
+point-in-time restore. To go back to a moment in that window, restore to a **new** database
+(Portal → SQL database → *Restore*, or `az sql db restore --dest-name AERaiSeller-restored --time <UTC>`)
+and copy back what you need. Don't overwrite the live one. Amazon data can also be rebuilt from
+the raw blobs (Tools → Refresh from blobs); what exists only in the database is what people typed in
+(COGS, home-stock ledger, families, lead times, bookkeeping mappings and exports, rate adjustments,
+users).
+
+**Outside Azure (free):** `scripts/backup-db.sh` exports the database to a BACPAC on your Mac with
+SqlPackage (not the portal's *Export*, which writes to a paid storage account). It signs in through
+your `az login` (you must be in *AERai SQL Admins*), keeps the newest 14 exports plus one per month for
+a year in `~/AERaiBackups`, and can copy each one to a second folder (`AERAI_BACKUP_MIRROR`).
+`scripts/install-backup-schedule.sh` makes it a nightly launchd job at 02:30 (`--with-restore` also
+refreshes the local copy, `--mirror DIR` adds the second copy, `--uninstall` removes it).
+
+- One-time: `dotnet tool install -g microsoft.sqlpackage` (if it says a newer .NET is needed, pick a
+  version that matches your runtime: `dotnet tool update -g microsoft.sqlpackage --version 170.5.96 --allow-downgrade`)
+  and `az login`.
+- **Firewall:** the resource group's `CanNotDelete` lock blocks deleting rules, so the script keeps
+  one permanent rule, `backup-<your Mac user>`, and updates its IP when yours changes. That needs
+  *SQL Server Contributor* on the server; removing the rule later needs an Owner to lift the lock.
+- A live export isn't transactionally consistent (rows written during it may be partly included),
+  which is why it runs at a quiet hour. S0 has only 10 DTUs, so avoid running it during busy hours.
+- Exports hold order data and Identity password hashes: keep them on the FileVault disk, mirror
+  only to a private or encrypted place, and never commit them (`*.bacpac` is gitignored).
+
+**Local copy for query testing:** `scripts/restore-local-db.sh [file]` imports the newest export
+into the Docker SQL Server as **`AERaiSeller_Prod`**, leaving the dev database alone. Entra users
+can't exist outside Azure, so `scripts/bacpac-strip-users.py` removes them from a temporary copy first.
+Amazon sync is paused in the copy, so a local app pointed at it never runs scheduled pulls. Query
+plans match production, but Docker on a Mac is much faster than S0, so judge queries by
+logical reads (`SET STATISTICS IO ON`) and their plans, not by elapsed time.
+`scripts/sql/diagnose-slow-queries.sql` works there too.

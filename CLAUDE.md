@@ -212,6 +212,9 @@ cp .env.example .env                      # then set MSSQL_SA_PASSWORD
 docker compose up -d                       # SQL Server + Azurite
 scripts/set-local-secrets.sh              # database connection (+ optional SP-API / Ads credentials) → user-secrets
 scripts/export-raw.sh                     # copy raw landing-zone files from Azurite to plain files on disk (read-only, no Amazon calls)
+scripts/backup-db.sh                      # export the live Azure DB to ~/AERaiBackups/*.bacpac (free; see infra/README.md → Backups)
+scripts/restore-local-db.sh               # load the newest export into Docker as AERaiSeller_Prod (sync paused) for query testing
+scripts/install-backup-schedule.sh        # nightly export at 02:30 via launchd (--with-restore, --mirror DIR, --uninstall)
 dotnet build AERai.Seller.slnx
 dotnet test AERai.Seller.slnx
 dotnet run --project src/AERai.Web.UI     # Development auto-applies migrations + seeds roles/admin
